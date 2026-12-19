@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+out/
+result.json
+creds.json
+*.mp4
+*.log
+.DS_Store
