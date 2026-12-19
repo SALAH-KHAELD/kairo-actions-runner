@@ -1,0 +1,206 @@
+# ---------------------------------------------------------------------------
+# Public workflow-only repo for Kairo.
+#
+# This file is the only thing that belongs here: no application code, no keys,
+# no user data. The real code is checked out at run time from a PRIVATE repo
+# with a fine-grained token, so the code stays hidden while the runner minutes
+# stay free (public repos get unlimited standard-runner minutes).
+#
+# This repo is public, so every line this workflow prints is world readable.
+# Treat the log as a publication, not a debug console. Read SECURITY.md first.
+# ---------------------------------------------------------------------------
+name: run-job
+
+on:
+  # The only way in. No pull_request, no issue_comment, no workflow_dispatch:
+  # nothing an outsider can fire. A dispatch needs a token with Contents:write
+  # on this repo, so only the Kairo Worker can start a run.
+  #
+  # kairo_workshop_job is the event_type triggerGitHubWorkshop() in worker_v3.js
+  # sends today, so it has to be here or no dispatch ever starts a run.
+  # run-job is kept as a second accepted type: a dispatch that still says
+  # run-job is a valid job, and accepting both costs one list entry.
+  repository_dispatch:
+    types: [kairo_workshop_job, run-job]
+
+# GITHUB_TOKEN only needs to read this public repo, to load scripts/.
+# The private checkout uses its own PAT, so nothing here needs write scope.
+permissions:
+  contents: read
+
+# One job id = one concurrency group. A duplicate dispatch for a job that is
+# still running waits for it instead of running beside it.
+concurrency:
+  group: kairo-job-${{ github.event.client_payload.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # 1. Mask first, before anything else touches a value.
+      #    Masking is defence in depth, not a guarantee: it hides the exact
+      #    string and nothing else. Code still must never print a secret.
+      - name: Mask sensitive values
+        env:
+          V_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
+          V_SECRET: ${{ secrets.BROWSER_AGENT_SECRET }}
+          V_REPO: ${{ secrets.PRIVATE_REPO }}
+          V_WORKER: ${{ secrets.WORKER_BASE_URL }}
+          V_USER: ${{ github.event.client_payload.user_id }}
+        run: |
+          set -eu
+          for value in "$V_PAT" "$V_SECRET" "$V_REPO" "$V_WORKER" "$V_USER"; do
+            if [ -n "$value" ]; then
+              printf '::add-mask::%s\n' "$value"
+            fi
+          done
+          echo "masking applied"
+
+      # 2. Our own scripts. Public files, no secrets inside.
+      - name: Check out the runner scripts
+        uses: actions/checkout@v4
+        with:
+          path: runner
+          persist-credentials: false
+          fetch-depth: 1
+
+      # 3. The payload goes straight to a file. It is never echoed, never
+      #    passed on a command line, never expanded into a printed variable.
+      - name: Write the dispatch payload to a file
+        env:
+          CLIENT_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          set -eu
+          umask 077
+          payload="$RUNNER_TEMP/job.json"
+          printf '%s' "$CLIENT_PAYLOAD" > "$payload"
+          echo "payload written: $(wc -c < "$payload") bytes"
+
+      - name: Validate the payload
+        run: python3 runner/scripts/validate_payload.py --job "$RUNNER_TEMP/job.json"
+
+      # 4. Login credentials are NOT in the payload. The Worker keeps them
+      #    encrypted under this job id (CREDS_KEY, AES-GCM); we claim them once
+      #    with a signed request to GET /api/job-credentials, and the script
+      #    masks every value before it writes them.
+      - name: Fetch job credentials
+        env:
+          WORKER_BASE_URL: ${{ secrets.WORKER_BASE_URL }}
+          BROWSER_AGENT_SECRET: ${{ secrets.BROWSER_AGENT_SECRET }}
+        run: |
+          set -eu
+          python3 runner/scripts/fetch_credentials.py \
+            --job "$RUNNER_TEMP/job.json" \
+            --out "$RUNNER_TEMP/creds.json"
+
+      # 5. The private code. persist-credentials:false keeps the PAT out of
+      #    .git/config, so nothing in the job can push with it later.
+      - name: Check out the private code repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_REPO }}
+          ref: ${{ secrets.PRIVATE_REPO_REF }}
+          token: ${{ secrets.PRIVATE_REPO_PAT }}
+          path: code
+          persist-credentials: false
+          fetch-depth: 1
+          lfs: false
+          submodules: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 6. Dependencies live in code/.venv, cached on the lockfile hash, so a
+      #    run that changes nothing installs nothing.
+      - name: Restore the Python environment
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            code/.venv
+            ~/.cache/pip
+          key: deps-${{ runner.os }}-py3.12-v1-${{ hashFiles('code/requirements.txt', 'code/pyproject.toml') }}
+          restore-keys: |
+            deps-${{ runner.os }}-py3.12-v1-
+
+      - name: Install dependencies (cache miss only)
+        working-directory: code
+        run: |
+          set -eu
+          if [ -x .venv/bin/python ] && [ "${{ steps.cache-deps.outputs.cache-hit }}" = "true" ]; then
+            echo "cache hit: dependencies already installed"
+            exit 0
+          fi
+          echo "cache miss: installing dependencies"
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then .venv/bin/python -m pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ]; then .venv/bin/python -m pip install .; fi
+
+      # 7. ffmpeg: a static build kept in the Actions cache, so the usual run
+      #    does not spend 40 seconds on apt.
+      - name: Restore ffmpeg
+        id: cache-ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kairo/ffmpeg
+          key: ffmpeg-${{ runner.os }}-7.1-static-1
+
+      - name: Install ffmpeg (cache miss only)
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        run: bash runner/scripts/install-ffmpeg.sh
+
+      - name: Put ffmpeg on PATH
+        run: echo "$HOME/.cache/kairo/ffmpeg/bin" >> "$GITHUB_PATH"
+
+      # 8. The job itself. Output is teed so a failure is diagnosable; the
+      #    entrypoint contract is what keeps user data out of that output.
+      - name: Run the job
+        id: job
+        continue-on-error: true
+        working-directory: code
+        env:
+          KAIRO_JOB_FILE: ${{ runner.temp }}/job.json
+          KAIRO_CREDS_FILE: ${{ runner.temp }}/creds.json
+          KAIRO_OUT_DIR: ${{ runner.temp }}/out
+          KAIRO_RESULT_FILE: ${{ runner.temp }}/result.json
+          PYTHONUNBUFFERED: '1'
+        run: |
+          set -o pipefail
+          mkdir -p "$KAIRO_OUT_DIR"
+          .venv/bin/python -m workshop.run \
+            --job "$KAIRO_JOB_FILE" \
+            --out "$KAIRO_RESULT_FILE" 2>&1 | tee "$RUNNER_TEMP/job.log"
+
+      # 9. The credentials file has done its job. Remove it before anything
+      #    else runs, so a later step cannot read it.
+      - name: Remove the credentials file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/creds.json" && echo "credentials file removed"
+
+      # 10. The route worker_v3.js verifies: POST /api/browser/callback, with
+      #     body.token = hex HMAC-SHA256 of callback:<job_id>.<user_id>.<ts>
+      #     and body.text carrying the message the user receives.
+      - name: Post the callback
+        if: always()
+        env:
+          WORKER_BASE_URL: ${{ secrets.WORKER_BASE_URL }}
+          BROWSER_AGENT_SECRET: ${{ secrets.BROWSER_AGENT_SECRET }}
+          SCREENSHOT_HOSTS: ${{ secrets.SCREENSHOT_HOSTS }}
+          JOB_OUTCOME: ${{ steps.job.outcome }}
+        run: |
+          set -eu
+          python3 runner/scripts/notify.py \
+            --job "$RUNNER_TEMP/job.json" \
+            --result "$RUNNER_TEMP/result.json" \
+            --outcome "$JOB_OUTCOME"
+
+      # 11. Red X for a failed job, after the callback has gone out.
+      - name: Fail the run if the job failed
+        if: steps.job.outcome == 'failure'
+        run: exit 1
