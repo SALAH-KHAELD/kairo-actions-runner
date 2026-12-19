@@ -1,0 +1,12 @@
+{
+  "job_id": "job_test_001",
+  "user_id": "7269019815",
+  "platform": "telegram",
+  "task_type": "video_or_code",
+  "description": "smoke test: render a two second clip",
+  "params": {
+    "duration_s": 2
+  },
+  "callback_url": "https://<worker>/api/browser/callback",
+  "requested_at": "2026-12-19T03:00:00Z"
+}
