@@ -159,6 +159,22 @@ jobs:
           set -eu
           .venv/bin/python -m playwright install --with-deps chromium
 
+      # 6c. Arabic glyphs. The scene HTML asks for "Noto Sans Arabic" and the
+      #     runner image does not ship it, so every Arabic character fell back to
+      #     a .notdef box and the job still reported success. fonts-noto-core is
+      #     the package that actually carries NotoSansArabic-Regular.ttf (there is
+      #     no fonts-noto-arabic package in noble). ~13 MB, ~10 s, runs every time
+      #     because a cached runner is still a fresh machine.
+      - name: Install Arabic fonts
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            fonts-noto-core
+          fc-cache -f
+          # Count only: this log is public.
+          echo "arabic-capable families: $(fc-list :lang=ar | wc -l)"
+
       # 7. ffmpeg: a static build kept in the Actions cache, so the usual run
       #    does not spend 40 seconds on apt.
       - name: Restore ffmpeg
