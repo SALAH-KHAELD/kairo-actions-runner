@@ -191,6 +191,16 @@ jobs:
       - name: Put ffmpeg on PATH
         run: echo "$HOME/.cache/kairo/ffmpeg/bin" >> "$GITHUB_PATH"
 
+      # 7b. The pixel scene package lives in this public repo, but the job
+      #     runs from code/ (the private repo), so it cannot import it.
+      #     Copy it next to the code before the job starts.
+      - name: Put pixel_scene next to the code
+        run: |
+          set -eu
+          rm -rf code/pixel_scene
+          cp -r runner/pixel_scene code/pixel_scene
+          echo "pixel_scene files: $(ls code/pixel_scene | wc -l)"
+
       # 8. The job itself. Output is teed so a failure is diagnosable; the
       #    entrypoint contract is what keeps user data out of that output.
       - name: Run the job
