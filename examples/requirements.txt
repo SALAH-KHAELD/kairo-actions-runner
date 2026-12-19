@@ -1,0 +1,8 @@
+# requirements.txt lives at the root of the PRIVATE repo (kairo-workshop).
+# Its hash is the cache key: change a pin here and the next run reinstalls,
+# change nothing and the run starts with the environment already in place.
+#
+# Example pins for a Playwright + video pipeline:
+# playwright==1.49.1
+# pillow==11.0.0
+# requests==2.32.3
