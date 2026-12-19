@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "archetype": "generic_diagram",
+  "duration": 8.0,
+  "fps": 30,
+  "seed": 11,
+  "theme": {
+    "phase_labels": [
+      "طلب",
+      "تحميل",
+      "معالجة",
+      "عرض"
+    ]
+  },
+  "header": {
+    "badge": "DATA PATH",
+    "captions": [
+      {
+        "text": "الطلب بيبدأ من *التطبيق*",
+        "start": 0.15,
+        "end": 2.1
+      },
+      {
+        "text": "بيتحوّل لـ *عناوين* في الرام",
+        "start": 2.1,
+        "end": 4.1
+      },
+      {
+        "text": "المعالج بيقرا ويكتب *بسرعة*",
+        "start": 4.1,
+        "end": 6.1
+      },
+      {
+        "text": "والنتيجة بتوصل *للشاشة*",
+        "start": 6.1,
+        "end": 7.3
+      }
+    ]
+  },
+  "machine": {
+    "nodes": [
+      {
+        "label": "الطلب",
+        "tone": "teal"
+      },
+      {
+        "label": "الرام",
+        "tone": "amber"
+      },
+      {
+        "label": "المعالج",
+        "tone": "cream"
+      },
+      {
+        "label": "الشاشة",
+        "tone": "rust"
+      }
+    ],
+    "layout": "chain",
+    "pass_seconds": 2.0,
+    "slowmo": [
+      {
+        "start": 0.0,
+        "end": 2.4,
+        "factor": 2.0
+      },
+      {
+        "start": 2.4,
+        "end": 5.4,
+        "factor": 3.0
+      },
+      {
+        "start": 5.4,
+        "end": 8.0,
+        "factor": 1.5
+      }
+    ]
+  },
+  "hud": {
+    "readings": [
+      {
+        "label": "NODES",
+        "source": "nodes",
+        "color": "cream"
+      },
+      {
+        "label": "FLOW/S",
+        "source": "flow",
+        "color": "amber"
+      },
+      {
+        "label": "STEP",
+        "source": "step",
+        "color": "teal"
+      }
+    ]
+  },
+  "callouts": [
+    {
+      "text": "الرام",
+      "anchor": [
+        240,
+        284
+      ],
+      "label_at": [
+        300,
+        244
+      ],
+      "start": 2.2,
+      "end": 4.1
+    }
+  ],
+  "title": {
+    "lines": [
+      "كل حاجة بتمر",
+      "في نفس الطريق"
+    ],
+    "start": 7.1
+  },
+  "watermark": "@WORKSHOP",
+  "music": {
+    "mood": "calm",
+    "gain_db": -14,
+    "duck_db": -10
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "archetype": "mechanical_cutaway",
+  "duration": 8.0,
+  "fps": 30,
+  "seed": 20261219,
+  "theme": {
+    "phase_labels": [
+      "شفط",
+      "كبس",
+      "انفجار",
+      "طرد"
+    ]
+  },
+  "header": {
+    "badge": "V8 CROSS-PLANE",
+    "captions": [
+      {
+        "start": 0.15,
+        "end": 2.55,
+        "text": "*كل بستم* بيولّع مرة كل دورتين"
+      },
+      {
+        "start": 2.55,
+        "end": 5.1,
+        "text": "*الترتيب* ثابت ومبيتغيّرش"
+      },
+      {
+        "start": 5.1,
+        "end": 6.3,
+        "text": "والكرنك *بيوزّع* الحركة"
+      }
+    ]
+  },
+  "machine": {
+    "firing_order": [
+      1,
+      8,
+      7,
+      2,
+      6,
+      5,
+      4,
+      3
+    ],
+    "rpm": 6600,
+    "slowmo": [
+      {
+        "start": 0.0,
+        "end": 2.2,
+        "factor": 64
+      },
+      {
+        "start": 2.2,
+        "end": 4.8,
+        "factor": 192
+      },
+      {
+        "start": 4.8,
+        "end": 8.0,
+        "factor": 512
+      }
+    ],
+    "sprites": true,
+    "sprite_parts": [
+      "crankcase",
+      "flywheel"
+    ]
+  },
+  "hud": {
+    "readings": [
+      {
+        "value": "6600",
+        "label": "RPM",
+        "source": "rpm",
+        "color": "amber"
+      },
+      {
+        "value": "440",
+        "label": "BANGS/S",
+        "source": "bangs",
+        "color": "amber"
+      }
+    ]
+  },
+  "callouts": [
+    {
+      "text": "بستم",
+      "anchor": [
+        118,
+        266
+      ],
+      "label_at": [
+        70,
+        220
+      ],
+      "start": 1.0,
+      "end": 2.6
+    },
+    {
+      "text": "صمام",
+      "anchor": [
+        258,
+        250
+      ],
+      "label_at": [
+        316,
+        224
+      ],
+      "start": 3.0,
+      "end": 4.6,
+      "side": "right"
+    },
+    {
+      "text": "كرنك",
+      "anchor": [
+        181,
+        398
+      ],
+      "label_at": [
+        304,
+        436
+      ],
+      "start": 4.8,
+      "end": 6.4,
+      "side": "right"
+    }
+  ],
+  "title": {
+    "lines": [
+      "كل ده من",
+      "كرنك واحد"
+    ],
+    "start": 6.35
+  },
+  "watermark": "@WORKSHOP",
+  "music": {
+    "mood": "driving",
+    "gain_db": -14,
+    "duck_db": -10
+  }
+}

@@ -1,0 +1,375 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pixel_scene spec",
+  "description": "The only thing a language model is allowed to produce. It picks an archetype and fills values; it never writes HTML or SVG.",
+  "type": "object",
+  "required": [
+    "version",
+    "archetype",
+    "duration",
+    "header",
+    "machine",
+    "hud",
+    "theme"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "archetype": {
+      "enum": [
+        "mechanical_cutaway"
+      ]
+    },
+    "duration": {
+      "type": "number",
+      "minimum": 4,
+      "maximum": 20
+    },
+    "fps": {
+      "enum": [
+        24,
+        25,
+        30,
+        60
+      ],
+      "default": 30
+    },
+    "seed": {
+      "type": "integer",
+      "description": "seeds every jitter in the render; same seed, same bytes"
+    },
+    "theme": {
+      "type": "object",
+      "required": [
+        "phase_labels"
+      ],
+      "properties": {
+        "phase_labels": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12
+          },
+          "description": "the four strokes, in cycle order: intake, compression, power, exhaust"
+        }
+      }
+    },
+    "header": {
+      "type": "object",
+      "required": [
+        "captions"
+      ],
+      "properties": {
+        "badge": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[\\x20-\\x7E]*$"
+        },
+        "captions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "start",
+              "end"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 96,
+                "description": "Arabic caption. Wrap a word in *stars* for amber emphasis, **double** for the outlined strong style."
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "machine": {
+      "type": "object",
+      "required": [
+        "firing_order",
+        "rpm",
+        "slowmo"
+      ],
+      "properties": {
+        "firing_order": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "description": "a permutation of 1..8; drives the phases, the firing row and the HUD trace"
+        },
+        "rpm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 9000
+        },
+        "slowmo": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "end",
+              "factor"
+            ],
+            "properties": {
+              "start": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0
+              },
+              "factor": {
+                "type": "number",
+                "minimum": 1
+              }
+            }
+          },
+          "description": "contiguous; must cover 0..duration. The factor really drives crank speed, so the chip never lies."
+        }
+      }
+    },
+    "hud": {
+      "type": "object",
+      "required": [
+        "readings"
+      ],
+      "properties": {
+        "readings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 11,
+                "pattern": "^[\\x20-\\x7E]+$"
+              },
+              "source": {
+                "enum": [
+                  "rpm",
+                  "bangs",
+                  "literal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "color": {
+                "enum": [
+                  "amber",
+                  "teal",
+                  "cream",
+                  "lemon"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "callouts": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "text",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 14
+          },
+          "anchor": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            },
+            "description": "the part being named, in 360x640 logical pixels; y must be 200..470"
+          },
+          "label_at": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "default": "left"
+          },
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": "number"
+          },
+          "part": {
+            "type": "string",
+            "description": "name of a part of this archetype; the renderer measures its bounding box and places the label beside it"
+          },
+          "box": {
+            "type": [
+              "boolean",
+              "string"
+            ],
+            "description": "true or 'frame' draws a framed label box instead of loose text"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "anchor",
+              "label_at"
+            ]
+          },
+          {
+            "required": [
+              "part"
+            ]
+          }
+        ]
+      }
+    },
+    "title": {
+      "type": "object",
+      "required": [
+        "lines",
+        "start"
+      ],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 26
+          }
+        },
+        "start": {
+          "type": "number"
+        }
+      }
+    },
+    "watermark": {
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[\\x20-\\x7E]*$"
+    },
+    "camera": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "push-ins on the stage. Only the machine moves; the furniture never scales.",
+      "items": {
+        "type": "object",
+        "required": [
+          "anchor",
+          "zoom",
+          "start"
+        ],
+        "properties": {
+          "anchor": {
+            "type": "string",
+            "description": "a part name; the zoom centres on its bounding box"
+          },
+          "zoom": {
+            "type": "number",
+            "minimum": 1.05,
+            "maximum": 2.5
+          },
+          "start": {
+            "type": "number"
+          },
+          "in": {
+            "type": "number",
+            "default": 0.5
+          },
+          "hold": {
+            "type": "number",
+            "default": 1.0
+          },
+          "out": {
+            "type": "number",
+            "default": 0.5
+          }
+        }
+      }
+    },
+    "music": {
+      "type": "object",
+      "description": "code-generated chiptune bed, ducked under the narration. Plays only if the user said yes on the board.",
+      "properties": {
+        "mood": {
+          "enum": [
+            "calm",
+            "driving",
+            "tense",
+            "off"
+          ]
+        },
+        "gain_db": {
+          "type": "number",
+          "minimum": -30,
+          "maximum": -6,
+          "default": -14
+        },
+        "duck_db": {
+          "type": "number",
+          "minimum": -24,
+          "maximum": 0,
+          "default": -10
+        },
+        "duck_attack_ms": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 200,
+          "default": 20
+        },
+        "duck_release_ms": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 600,
+          "default": 140
+        }
+      }
+    }
+  }
+}

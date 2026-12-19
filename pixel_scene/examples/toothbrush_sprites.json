@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "archetype": "electric_toothbrush",
+  "duration": 8.0,
+  "fps": 30,
+  "seed": 5,
+  "theme": {
+    "phase_labels": [
+      "بطارية",
+      "موتور",
+      "عمود",
+      "راس"
+    ]
+  },
+  "header": {
+    "badge": "OSCILLATING DRIVE",
+    "captions": [
+      {
+        "text": "*البطارية* بتشغّل الموتور",
+        "start": 0.15,
+        "end": 1.9
+      },
+      {
+        "text": "الموتور بيلف *٨٧٦٠* لفة كل دقيقة",
+        "start": 1.9,
+        "end": 3.8
+      },
+      {
+        "text": "العمود بيحوّل اللف *لذبذبة*",
+        "start": 3.8,
+        "end": 5.6
+      },
+      {
+        "text": "الشعيرات بتفرش *٢٩٢* مرة في الثانية",
+        "start": 5.6,
+        "end": 6.9
+      }
+    ]
+  },
+  "machine": {
+    "strokes_per_sec": 292,
+    "amplitude_deg": 28,
+    "pressure_n": 1.6,
+    "battery_pct": 82,
+    "slowmo": [
+      {
+        "start": 0.0,
+        "end": 2.2,
+        "factor": 32
+      },
+      {
+        "start": 2.2,
+        "end": 5.0,
+        "factor": 128
+      },
+      {
+        "start": 5.0,
+        "end": 8.0,
+        "factor": 16
+      }
+    ],
+    "sprites": true,
+    "sprite_parts": [
+      "tooth"
+    ]
+  },
+  "hud": {
+    "readings": [
+      {
+        "label": "STROKES/S",
+        "source": "strokes",
+        "color": "amber"
+      },
+      {
+        "label": "AMPLITUDE",
+        "source": "amplitude",
+        "color": "cream"
+      },
+      {
+        "label": "PRESSURE N",
+        "source": "pressure",
+        "color": "teal"
+      }
+    ]
+  },
+  "callouts": [
+    {
+      "text": "بطارية",
+      "anchor": [
+        70,
+        372
+      ],
+      "label_at": [
+        62,
+        330
+      ],
+      "start": 0.4,
+      "end": 1.9
+    },
+    {
+      "text": "موتور",
+      "anchor": [
+        152,
+        384
+      ],
+      "label_at": [
+        148,
+        340
+      ],
+      "start": 2.0,
+      "end": 3.8
+    },
+    {
+      "text": "شعيرات",
+      "anchor": [
+        266,
+        350
+      ],
+      "label_at": [
+        238,
+        336
+      ],
+      "start": 5.7,
+      "end": 6.9
+    }
+  ],
+  "title": {
+    "lines": [
+      "إزاي فرشاة الأسنان",
+      "الكهربائية بتشتغل"
+    ],
+    "start": 7.0
+  },
+  "watermark": "@WORKSHOP",
+  "music": {
+    "mood": "calm",
+    "gain_db": -14,
+    "duck_db": -10
+  }
+}
