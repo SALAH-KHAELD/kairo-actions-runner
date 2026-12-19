@@ -103,6 +103,12 @@ def request_credentials(base_url: str, job_id: str, secret: str) -> dict:
             if exc.code in (401, 403):
                 # A bad signature will not fix itself. Do not retry.
                 raise SystemExit(f"credentials: rejected by the Worker ({exc.code})") from None
+            if exc.code == 503:
+                # The Worker has no CREDS_KEY (or its store is down). A workshop
+                # job that needs no login must still run, so warn and continue
+                # instead of failing the whole job.
+                print("credentials: Worker reports the credential store is not configured (503); continuing without a login")
+                return {"present": False}
             last_error = f"HTTP {exc.code}"
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             last_error = type(exc).__name__
