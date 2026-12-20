@@ -7,6 +7,7 @@ Determinism rules for this whole package:
 """
 
 import math
+import re
 
 from design_system import PALETTE, LOGICAL_W, LOGICAL_H
 
@@ -155,6 +156,15 @@ def circle(cx, cy, r, fill="none", stroke=None, sw=1, opacity=None, cls=None):
     return "".join(a)
 
 
+# النص العربي بس هو اللي محتاج bidi-override. النص اللاتيني لو خد direction=rtl
+# مع unicode-bidi:bidi-override بيتقلب حرف حرف («Faster Charging» -> «gnigrahC retsaF»).
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _needs_rtl(s):
+    return bool(_ARABIC_RE.search(str(s)))
+
+
 def text(x, y, s, family, size, weight=400, fill=None, anchor="middle",
          ls=None, opacity=None, cls=None, rtl=False, shadow=None, sw=None):
     """SVG text. Arabic passes rtl=True so Chromium shapes and orders it."""
@@ -165,7 +175,7 @@ def text(x, y, s, family, size, weight=400, fill=None, anchor="middle",
         a.append(' letter-spacing="%s"' % f(ls))
     if opacity is not None:
         a.append(' opacity="%s"' % f(opacity))
-    if rtl:
+    if rtl and _needs_rtl(s):
         a.append(' direction="rtl" unicode-bidi="bidi-override"')
     if sw:
         a.append(' stroke-width="%s" paint-order="stroke" stroke-linejoin="round"' % f(sw))
