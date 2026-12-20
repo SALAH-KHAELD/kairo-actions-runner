@@ -54,7 +54,7 @@ def repair_spec(spec, duration):
     if not isinstance(spec, dict):
         return None
     s = json.loads(json.dumps(spec))
-    dur = float(duration)
+    dur = max(4.0, min(20.0, float(duration)))
     s["duration"] = dur
     s.setdefault("version", 1)
     s.setdefault("fps", 30)
@@ -90,8 +90,12 @@ def repair_spec(spec, duration):
         fixed.append({"start": prev, "end": dur, "factor": fixed[-1]["factor"]})
     m["slowmo"] = fixed
 
-    # captions
+    # captions & badge
     header = s.setdefault("header", {})
+    raw_badge = str(header.get("badge") or "").strip()
+    if raw_badge and not raw_badge.isascii():
+        raw_badge = "".join(ch for ch in raw_badge if ord(ch) < 128).strip()
+    header["badge"] = raw_badge[:24].upper()
     caps = []
     for c in header.get("captions") or []:
         try:
@@ -263,7 +267,7 @@ def safe_spec(seg, duration, plan=None):
     word on screen comes from the segment or the plan.
     """
     plan = plan or {}
-    dur = float(duration)
+    dur = max(4.0, min(20.0, float(duration)))
     text = (seg.get("narration") or seg.get("caption") or "").strip()
     words = text.split()
     if not words:
@@ -287,7 +291,8 @@ def safe_spec(seg, duration, plan=None):
     for i, c in enumerate(chunks):
         a = 0.15 + (dur - 0.9) * i / float(n)
         b = 0.15 + (dur - 0.9) * (i + 1) / float(n)
-        caps.append({"text": c[:60], "start": round(a, 2), "end": round(b, 2)})
+        clean_c = c.replace("*", "").replace("<", "").replace(">", "").strip() or "الشرح"
+        caps.append({"text": clean_c[:60], "start": round(a, 2), "end": round(b, 2)})
 
     title = None
     t = str(plan.get("title") or "").strip()
@@ -305,7 +310,7 @@ def safe_spec(seg, duration, plan=None):
         "seed": 7,
         "theme": {"phase_labels": phases},
         "header": {
-            "badge": str(seg.get("badge") or "HOW IT WORKS")[:24].upper(),
+            "badge": ("".join(ch for ch in str(seg.get("badge") or "") if ord(ch) < 128).strip() or "HOW IT WORKS")[:24].upper(),
             "captions": caps,
         },
         "machine": {
