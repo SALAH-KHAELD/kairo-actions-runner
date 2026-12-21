@@ -7,6 +7,7 @@ video.
 """
 
 import json
+import re
 import os
 import subprocess
 import sys
@@ -148,11 +149,42 @@ def repair_spec(spec, duration):
     return s
 
 
+_KEEP = re.compile(r"[^\u0600-\u06FF\u0750-\u077F\w\s*.,:;!?()\-–—%/" + "'" + r"]")
+
+
+def _clean_text(value):
+    if not isinstance(value, str):
+        return value
+    return re.sub(r"\s{2,}", " ", _KEEP.sub("", value)).strip()
+
+
+def clean_spec_text(spec):
+    """Drop characters the font has no glyph for: they render as empty boxes."""
+    header = spec.get("header")
+    if isinstance(header, dict):
+        for cap in header.get("captions") or []:
+            if isinstance(cap, dict) and "text" in cap:
+                cap["text"] = _clean_text(cap["text"])
+        if "badge" in header:
+            header["badge"] = _clean_text(header["badge"])
+    for co in spec.get("callouts") or []:
+        if isinstance(co, dict) and "text" in co:
+            co["text"] = _clean_text(co["text"])
+    title = spec.get("title")
+    if isinstance(title, dict) and isinstance(title.get("lines"), list):
+        title["lines"] = [_clean_text(x) for x in title["lines"]]
+    theme = spec.get("theme")
+    if isinstance(theme, dict) and isinstance(theme.get("phase_labels"), list):
+        theme["phase_labels"] = [_clean_text(x) for x in theme["phase_labels"]]
+    return spec
+
+
 def check(spec, duration):
     """Repair, then validate. Returns (spec, errors)."""
     fixed = repair_spec(spec, duration)
     if fixed is None:
         return None, ["spec is not an object with a machine block"]
+    fixed = clean_spec_text(fixed)
     errs, _warns = validate_spec(fixed)
     return fixed, errs
 
@@ -248,22 +280,35 @@ def spec_prompt(seg, archetype, duration, plan=None):
 
 
 def request_spec(seg, archetype, duration, ask_llm, plan=None):
-    """Ask the bot's own LLM for a spec, repair and validate it."""
-    try:
-        raw = ask_llm(spec_prompt(seg, archetype, duration, plan), json_mode=True)
-        text = (raw or "").strip()
-        a, b = text.find("{"), text.rfind("}")
-        spec = json.loads(text[a:b + 1])
-        if not spec.get("archetype"):
-            spec["archetype"] = archetype
-        spec, errs = check(spec, duration)
-        if errs:
+    """Ask the bot's own LLM for a spec, repair and validate it.
+
+    A rejected spec used to drop the scene to safe_spec, and safe_spec draws
+    every topic as the same three-box flow — that is why every video looked
+    identical. So the validator's own errors go back to the model once, and
+    only a second failure falls back.
+    """
+    prompt = spec_prompt(seg, archetype, duration, plan)
+    for attempt in range(2):
+        try:
+            raw = ask_llm(prompt, json_mode=True)
+            text = (raw or "").strip()
+            a, b = text.find("{"), text.rfind("}")
+            spec = json.loads(text[a:b + 1])
+            if not spec.get("archetype"):
+                spec["archetype"] = archetype
+            spec, errs = check(spec, duration)
+            if not errs:
+                return spec
             print("pixel: spec rejected: %s" % "; ".join(errs[:4]), flush=True)
-            return None
-        return spec
-    except Exception as exc:
-        print("pixel: spec request failed: %s" % exc, flush=True)
-        return None
+            if attempt == 0:
+                prompt = prompt + (
+                    "\n\nYour previous answer was rejected by the validator:\n- "
+                    + "\n- ".join(errs[:6])
+                    + "\nReturn the same scene with exactly these fixed, and change nothing else."
+                )
+        except Exception as exc:
+            print("pixel: spec request failed: %s" % exc, flush=True)
+    return None
 
 
 # ------------------------------------------------------------- safe spec
